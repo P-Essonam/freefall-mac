@@ -22,8 +22,9 @@ jobs:
         env: { VNC_PW: "${{ secrets.VNC_PW }}" }
         run: |
           dscl . -read /Users/runner RealName || true
-          sudo sysadminctl -resetPasswordFor runner -newPassword "" 2>&1 || true
-          dscl . -authonly runner "" && echo "RUNNER_EMPTY_PW_OK" || echo "RUNNER_EMPTY_PW_FAIL"
+          echo "CONSOLE_USER: $(stat -f %Su /dev/console)"; dscl . -list /Users UniqueID | awk '$2>=500'
+          # Anka VM image default account; blank it so the lock screen opens with Enter
+          for u in anka runner; do dscl . -authonly $u admin 2>/dev/null && sudo sysadminctl -resetPasswordFor $u -newPassword "" -adminUser $u -adminPassword admin 2>&1; dscl . -authonly $u "" && echo "EMPTY_PW_OK $u" || echo "EMPTY_PW_FAIL $u"; done
           sudo defaults write /Library/Preferences/com.apple.screensaver askForPassword -int 0 || true
           K=/System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart
           sudo $K -configure -allowAccessFor -allUsers -privs -all
