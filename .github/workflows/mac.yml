@@ -26,6 +26,10 @@ jobs:
           # Anka VM image default account; blank it so the lock screen opens with Enter
           for u in anka runner; do dscl . -authonly $u admin 2>/dev/null && sudo sysadminctl -resetPasswordFor $u -newPassword "" -adminUser $u -adminPassword admin 2>&1; dscl . -authonly $u "" && echo "EMPTY_PW_OK $u" || echo "EMPTY_PW_FAIL $u"; done
           sudo defaults write /Library/Preferences/com.apple.screensaver askForPassword -int 0 || true
+          # console user is runner: never let its session sleep or lock
+          defaults write com.apple.screensaver askForPassword -int 0; defaults -currentHost write com.apple.screensaver idleTime 0
+          sudo pmset -a displaysleep 0 sleep 0 disksleep 0 || true
+          nohup sh -c 'while true; do caffeinate -u -t 5; sleep 20; done' >/dev/null 2>&1 &
           K=/System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart
           sudo $K -configure -allowAccessFor -allUsers -privs -all
           sudo $K -configure -access -on -users demo,runner -privs -all
