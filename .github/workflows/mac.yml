@@ -1,0 +1,37 @@
+name: freefall-mac
+on: workflow_dispatch
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 360
+    steps:
+      - name: Enable screen sharing (VNC)
+        env: { VNC_PW: "${{ secrets.VNC_PW }}" }
+        run: |
+          K=/System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart
+          sudo $K -configure -allowAccessFor -allUsers -privs -all
+          sudo $K -configure -clientopts -setvnclegacy -vnclegacy yes -setvncpw -vncpw "$VNC_PW"
+          sudo $K -restart -agent -console
+          sudo $K -activate
+      - name: Install Freefall
+        run: curl -fsSL https://walidboulanouar.github.io/freefall/install.sh | FREEFALL_NO_OPEN=1 sh
+      - name: Pre-grant macOS permissions to Freefall
+        run: |
+          T=$(date +%s)
+          for S in kTCCServiceScreenCapture kTCCServiceAccessibility kTCCServicePostEvent kTCCServiceListenEvent kTCCServiceMicrophone; do
+            for DB in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do
+              sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access VALUES('$S','ai.freefall.app',0,2,4,1,NULL,NULL,0,'UNUSED',NULL,0,$T,NULL,NULL,'UNUSED',$T);" || echo "skip $S in $DB"
+            done
+          done
+          open -a Freefall || open ~/Applications/Freefall.app || true
+      - name: Browser desktop (noVNC + Cloudflare quick tunnel)
+        run: |
+          git clone -q --depth 1 https://github.com/novnc/noVNC.git
+          pip3 install -q --break-system-packages websockify || pip3 install -q websockify
+          brew install -q cloudflared
+          nohup websockify --web noVNC 6080 localhost:5900 > ws.log 2>&1 &
+          nohup cloudflared tunnel --url http://localhost:6080 > cf.log 2>&1 &
+          for i in $(seq 30); do U=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' cf.log | head -1); [ -n "$U" ] && break; sleep 2; done
+          echo "DESKTOP: $U/vnc.html?autoconnect=1&resize=scale"
+      - name: Keep the Mac alive (stop the run to end it)
+        run: sleep 20000
