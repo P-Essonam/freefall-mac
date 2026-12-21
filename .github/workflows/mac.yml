@@ -40,16 +40,19 @@ jobs:
           done
           ls -d /Applications/Freefall.app || true; open -a Freefall || true; sleep 5; pgrep -fl Freefall || echo 'Freefall not running'
       - name: Browser desktop (noVNC + Cloudflare quick tunnel)
+        env: { VNC_PW: "${{ secrets.VNC_PW }}" }
         run: |
           git clone -q --depth 1 https://github.com/novnc/noVNC.git
           # force plain VNC password auth so we land on the logged-in console, not a new user session
           sed -i '' 's/securityTypeARD, *//' noVNC/core/rfb.js; grep -c securityTypeARD noVNC/core/rfb.js || true
           pip3 install -q --break-system-packages websockify || pip3 install -q websockify
           brew install -q cloudflared
+          # page logs in by itself; the link is printed encrypted because this repo's logs are public
+          printf '{"password":"%s","autoconnect":true,"resize":"scale"}' "$VNC_PW" > noVNC/mandatory.json
           nohup websockify --web noVNC 6080 localhost:5900 > ws.log 2>&1 &
           nohup cloudflared tunnel --url http://localhost:6080 > cf.log 2>&1 &
           for i in $(seq 30); do U=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' cf.log | head -1); [ -n "$U" ] && break; sleep 2; done
-          echo "DESKTOP: $U/vnc.html?autoconnect=1&resize=scale"
+          echo "DESKTOP_ENC: $(printf %s "$U/vnc.html" | openssl enc -aes-256-cbc -pbkdf2 -salt -k "$VNC_PW" -a -A)"
       - name: Screenshot of the console
         run: screencapture -x console.png || true
       - uses: actions/upload-artifact@v4
