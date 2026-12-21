@@ -5,6 +5,19 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 360
     steps:
+      - name: Let Screen Sharing capture and control the screen
+        run: |
+          T=$(date +%s); DB="/Library/Application Support/com.apple.TCC/TCC.db"
+          for C in com.apple.screensharing.agent com.apple.screensharing com.apple.RemoteDesktopAgent com.apple.RemoteManagementAgent; do
+            for S in kTCCServiceScreenCapture kTCCServicePostEvent kTCCServiceAccessibility; do
+              sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access VALUES('$S','$C',0,2,4,1,NULL,NULL,0,'UNUSED',NULL,0,$T,NULL,NULL,'UNUSED',$T);" || true
+            done
+          done
+          P=/System/Library/CoreServices/RemoteManagement/ARDAgent.app
+          for S in kTCCServiceScreenCapture kTCCServicePostEvent kTCCServiceAccessibility; do
+            sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access VALUES('$S','$P',1,2,4,1,NULL,NULL,0,'UNUSED',NULL,0,$T,NULL,NULL,'UNUSED',$T);" || true
+          done
+          sudo sqlite3 "$DB" "select service,client,auth_value from access where client like '%screensharing%' or client like '%freefall%' or client like '%ARD%';"
       - name: Enable screen sharing (VNC)
         env: { VNC_PW: "${{ secrets.VNC_PW }}" }
         run: |
@@ -25,7 +38,7 @@ jobs:
               sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access VALUES('$S','ai.freefall.app',0,2,4,1,NULL,NULL,0,'UNUSED',NULL,0,$T,NULL,NULL,'UNUSED',$T);" || echo "skip $S in $DB"
             done
           done
-          open -a Freefall || open ~/Applications/Freefall.app || true
+          ls -d /Applications/Freefall.app ~/Applications/Freefall.app 2>/dev/null; open -a Freefall; sleep 5; pgrep -fl Freefall || echo 'Freefall not running'
       - name: Browser desktop (noVNC + Cloudflare quick tunnel)
         run: |
           git clone -q --depth 1 https://github.com/novnc/noVNC.git
