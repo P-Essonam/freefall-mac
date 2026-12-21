@@ -8,6 +8,7 @@ jobs:
       - name: Enable screen sharing (VNC)
         env: { VNC_PW: "${{ secrets.VNC_PW }}" }
         run: |
+          sudo dscl . -passwd /Users/runner "$VNC_PW"
           K=/System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart
           sudo $K -configure -allowAccessFor -allUsers -privs -all
           sudo $K -configure -clientopts -setvnclegacy -vnclegacy yes -setvncpw -vncpw "$VNC_PW"
