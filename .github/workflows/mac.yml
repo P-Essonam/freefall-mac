@@ -38,7 +38,7 @@ jobs:
               sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access VALUES('$S','ai.freefall.app',0,2,4,1,NULL,NULL,0,'UNUSED',NULL,0,$T,NULL,NULL,'UNUSED',$T);" || echo "skip $S in $DB"
             done
           done
-          ls -d /Applications/Freefall.app ~/Applications/Freefall.app 2>/dev/null; open -a Freefall; sleep 5; pgrep -fl Freefall || echo 'Freefall not running'
+          ls -d /Applications/Freefall.app || true; open -a Freefall || true; sleep 5; pgrep -fl Freefall || echo 'Freefall not running'
       - name: Browser desktop (noVNC + Cloudflare quick tunnel)
         run: |
           git clone -q --depth 1 https://github.com/novnc/noVNC.git
