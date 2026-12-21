@@ -21,7 +21,10 @@ jobs:
       - name: Enable screen sharing (VNC)
         env: { VNC_PW: "${{ secrets.VNC_PW }}" }
         run: |
-          sudo sysadminctl -addUser demo -password "" -admin || true; sudo dscl . -passwd /Users/demo "" || true
+          dscl . -read /Users/runner RealName || true
+          sudo sysadminctl -resetPasswordFor runner -newPassword "" 2>&1 || true
+          dscl . -authonly runner "" && echo "RUNNER_EMPTY_PW_OK" || echo "RUNNER_EMPTY_PW_FAIL"
+          sudo defaults write /Library/Preferences/com.apple.screensaver askForPassword -int 0 || true
           K=/System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart
           sudo $K -configure -allowAccessFor -allUsers -privs -all
           sudo $K -configure -access -on -users demo,runner -privs -all
